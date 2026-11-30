@@ -2,6 +2,38 @@
 -- <F5> e <F6> abrem o resultado num terminal flutuante (snacks),
 -- que permanece aberto depois que o programa termina.
 
+-- Borda branca do terminal flutuante do runner. O grupo é recriado
+-- após troca de tema para continuar branco independente do colorscheme.
+local function set_runner_border_hl()
+  vim.api.nvim_set_hl(0, "CodeRunnerBorder", { fg = "#ffffff" })
+end
+set_runner_border_hl()
+vim.api.nvim_create_autocmd("ColorScheme", { callback = set_runner_border_hl })
+
+-- O code_runner abre o terminal com Snacks.terminal.open(cmd, { auto_close = false }).
+-- Envolvemos essa função para colocar a borda só nesse terminal, sem afetar
+-- outros terminais do snacks (lazygit, etc.).
+local function install_runner_border()
+  local ok, snacks = pcall(require, "snacks.terminal")
+  if not ok or snacks.__code_runner_border then
+    return
+  end
+
+  local open = snacks.open
+  snacks.open = function(cmd, opts)
+    if opts and opts.auto_close == false then
+      opts = vim.tbl_deep_extend("force", {
+        win = {
+          border = "rounded", -- troque por "single" para uma borda reta
+          wo = { winhighlight = "FloatBorder:CodeRunnerBorder" },
+        },
+      }, opts)
+    end
+    return open(cmd, opts)
+  end
+  snacks.__code_runner_border = true
+end
+
 -- Salva todos os buffers antes de executar, para não compilar um
 -- arquivo desatualizado (evita erros como "undefined reference to main").
 local function save_all()
@@ -65,6 +97,10 @@ return {
         rust = "cd $dir && rustc $fileName -o $fileNameWithoutExt && ./$fileNameWithoutExt",
       },
     },
+    config = function(_, opts)
+      require("code_runner").setup(opts)
+      install_runner_border()
+    end,
   },
 
   -- Nomes dos grupos no which-key
