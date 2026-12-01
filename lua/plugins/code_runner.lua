@@ -86,8 +86,8 @@ return {
       -- Também salva quando os comandos :RunFile/:RunCode forem usados direto.
       before_run_filetype = save_all,
       filetype = {
-        c = "cd $dir && gcc $fileName -o $fileNameWithoutExt -Wall -Wextra -g && ./$fileNameWithoutExt",
-        cpp = "cd $dir && g++ $fileName -o $fileNameWithoutExt -Wall -Wextra -g && ./$fileNameWithoutExt",
+        c = "cd $dir && gcc $fileName -o $fileNameWithoutExt -Wall -Wextra -g -lm && ./$fileNameWithoutExt",
+        cpp = "cd $dir && g++ $fileName -o $fileNameWithoutExt -Wall -Wextra -g -lm && ./$fileNameWithoutExt",
         python = "python3 -u",
         javascript = "node",
         typescript = "deno run",
