@@ -209,7 +209,7 @@ O `<leader>` é a barra de espaço. Pressione Espaço e aguarde para ver os atal
 - Abra `:Mason` para gerenciar LSPs e outras ferramentas.
 - Este setup inclui `clangd`, `neocmakelsp`, `lua-language-server`, `cmakelang`, `cmakelint`, `stylua`, `shfmt` e `codelldb`.
 - Em projetos C/C++, o clangd usa o `compile_commands.json` gerado pelo cmake-tools para analisar melhor o projeto.
-- O `conform.nvim` formata os arquivos ao salvar. Use `<leader>cf` para formatar manualmente e `<leader>uf` para ativar ou desativar a formatação.
+- A formatação automática ao salvar está desativada (`vim.g.autoformat = false`, em `lua/config/options.lua`) para manter o código exatamente como foi escrito. Em C/C++, o clangd aplicava o `clang-format` no estilo LLVM a cada `:w`, reindentando de 4 para 2 espaços, mudando o estilo das chaves e quebrando linhas longas em 80 colunas. Use `<leader>cf` para formatar manualmente e `<leader>uf` para ligar ou desligar a formatação automática em tempo de execução.
 - O Treesitter fornece realce de sintaxe e recursos de seleção de código.
 
 ## 9. Depuração (DAP)
