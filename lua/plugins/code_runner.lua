@@ -48,7 +48,24 @@ local function run_smart()
     vim.cmd("CMakeRun")
     return
   end
-  -- Qualquer outro caso: detecta projeto (Makefile, package.json, ...)
+  -- Projeto com Makefile: compila e executa.
+  -- Se existir alvo "run", usa "make run"; senão compila e roda ./programa
+  -- (padrão comum em trabalhos da faculdade, como este T3).
+  local make_root = vim.fs.root(0, { "Makefile", "makefile", "GNUmakefile" })
+  if make_root then
+    local root = vim.fn.shellescape(make_root)
+    local cmd = "cd " .. root
+      .. " && make"
+      .. " && if make -n run >/dev/null 2>&1; then make run;"
+      .. " elif [ -x ./programa ]; then ./programa;"
+      .. " else echo 'Build concluído (nenhum alvo run/./programa encontrado).'; fi"
+    local ok, snacks = pcall(require, "snacks.terminal")
+    if ok then
+      snacks.open(cmd, { auto_close = false })
+      return
+    end
+  end
+  -- Qualquer outro caso: detecta projeto (package.json, ...)
   -- ou simplesmente compila/executa o arquivo atual.
   require("code_runner").run_code()
 end
