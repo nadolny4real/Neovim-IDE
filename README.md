@@ -1,8 +1,8 @@
 # Neovim IDE — C/C++ com LazyVim
 
-Configuração pessoal do Neovim baseada no [LazyVim](https://github.com/LazyVim/LazyVim), com foco em desenvolvimento em **C e C++**. O setup permite compilar, executar e depurar programas direto do editor e inclui suporte a projetos **CMake**.
+Configuração pessoal do Neovim baseada no [LazyVim](https://github.com/LazyVim/LazyVim). No desktop principal cobre **C e C++** com compilação, execução, depuração e projetos **CMake**; na sessão **Terminal Focus** funciona como editor universal, acrescentando **Java** e notas do **Obsidian**.
 
-> O LazyVim também pode ser usado com outras linguagens, com recursos como realce de sintaxe, autocomplete e LSP. Os atalhos F5/F6, o fluxo CMake e as configurações de depuração deste repositório são voltados a C/C++. Para trabalhar com outras linguagens, habilite o extra correspondente em `lazyvim.json` — como `lang.java` — e, se necessário, adicione plugins em `lua/plugins/`.
+> Outras linguagens podem ser habilitadas com extras em `lazyvim.json` e plugins em `lua/plugins/`. O tema padrão segue o `current-theme` do dotctl; `TFMA_NVIM_THEME` força outro colorscheme.
 
 ## Sumário
 
@@ -95,6 +95,7 @@ O guia [WINDOWS.md](WINDOWS.md) explica como instalar o Neovim ou Neovide, clona
 |---|---|
 |`lang.clangd`|LSP clangd, Treesitter para C/C++, `clangd_extensions`, debugger codelldb e atalho `<leader>ch` para alternar entre header e source|
 |`lang.cmake`|LSP neocmakelsp, lint para CMake e `cmake-tools.nvim`|
+|`lang.java`|LSP jdtls via Mason, Treesitter java, debugger e testes Java (`nvim-jdtls`, `java-debug-adapter` e `java-test`)|
 |`dap.core`|Debugger com nvim-dap, dap-ui, virtual text e atalhos `<leader>d...`|
 
 ### Plugins deste repositório
@@ -103,6 +104,10 @@ O guia [WINDOWS.md](WINDOWS.md) explica como instalar o Neovim ou Neovide, clona
     
 - **`omarchy-theme.lua`** — carrega o tema do Omarchy em `~/.local/state/omarchy/current/theme/neovim.lua`. Ao trocar o tema do sistema e reabrir o Neovim, o novo visual é aplicado.
     
+- **`dotctl-theme.lua`** — faz o Neovim seguir o tema do dotctl lendo `~/.config/hypr/current-theme` (ou `sway/current-theme`): `catppuccin` → `catppuccin-mocha`, `gruvbox` → `gruvbox`, `nord` → `nordfox`, `solitude` → `ashen`; ausente/desconhecido → `catppuccin-mocha`. Reaplica ao voltar o foco (`FocusGained`/`VimResume`) e em `LazyReload`. `TFMA_NVIM_THEME` (ex.: `catppuccin-mocha`) tem prioridade.
+
+- **`obsidian.lua`** — abre notas em markdown do vault Obsidian (padrão `~/Anotacoes-com-Obsidian`, alterável por `TFMA_OBSIDIAN_VAULT`). Carrega sob demanda em arquivos markdown.
+
 - **`dashboard.lua`** — mostra uma arte ASCII escolhida aleatoriamente a cada abertura. Para editar as opções, altere a lista `headers` no início do arquivo.
     
 - **`code_runner.lua`** — salva os buffers antes de compilar ou executar e abre o resultado em um terminal flutuante do Snacks, que permanece aberto. Oferece comandos para C, C++, Python, JavaScript, TypeScript, Java, Shell, Ruby e Rust. Para C e C++, usa `gcc -Wall -Wextra -g` ou `g++ -Wall -Wextra -g`.
@@ -171,6 +176,15 @@ O `<leader>` é a barra de espaço. Pressione Espaço e aguarde para ver os atal
 |`<leader>cf`|Formata o arquivo|
 |`<leader>ch`|Alterna entre header e source em C/C++|
 
+### Obsidian (markdown)
+
+|Atalho|Ação|
+|---|---|
+|`<leader>oo`|Abre uma nota do vault|
+|`<leader>os`|Busca notas|
+|`<leader>ot`|Abre ou cria a nota de hoje|
+|`<leader>ol`|Insere link para outra nota|
+
 ## 7. Fluxos de trabalho
 
 ### Arquivo C ou C++ isolado
@@ -204,10 +218,26 @@ O `<leader>` é a barra de espaço. Pressione Espaço e aguarde para ver os atal
 5. Para executar novamente depois de editar, pressione `F5`. Use `<leader>mt` para trocar o alvo e `<leader>md` para iniciar a depuração.
     
 
+### Projeto Java
+
+1. Abra um arquivo `.java`. Na primeira vez, rode `:Lazy sync` (instala `nvim-jdtls` e `obsidian.nvim`) e `:Mason` para instalar `jdtls`, `java-debug-adapter` e `java-test`.
+2. O `jdtls` conecta automaticamente pelo extra `lang.java`; o `code_runner` compila e executa o arquivo atual com `javac` + `java` (`F5`/`F6` ou `<leader>rr`).
+3. Projetos com `Makefile` usam `make` e, se existir, o alvo `make run` (ou `./programa`).
+
+### Notas do Obsidian
+
+1. O vault padrão é `~/Anotacoes-com-Obsidian`; para outro caminho, exporte `TFMA_OBSIDIAN_VAULT` antes de abrir o Neovim.
+2. Abra qualquer `.md` e use `<leader>oo` (abrir), `<leader>os` (buscar) ou `<leader>ot` (nota de hoje).
+
+### PDFs e imagens
+
+Não há plugin gráfico: a partir do terminal use `tdf arquivo.pdf` e `kitty +kitten icat imagem.png`. Fora do kitty ou dentro do tmux, o `icat` depende de `allow-passthrough on` (já configurado no TFMA).
+
 ## 8. LSP, Mason, formatação e lint
 
 - Abra `:Mason` para gerenciar LSPs e outras ferramentas.
 - Este setup inclui `clangd`, `neocmakelsp`, `lua-language-server`, `cmakelang`, `cmakelint`, `stylua`, `shfmt` e `codelldb`.
+- Para Java, o extra `lang.java` usa `jdtls`, `java-debug-adapter` e `java-test` do Mason, além do `nvim-jdtls`.
 - Em projetos C/C++, o clangd usa o `compile_commands.json` gerado pelo cmake-tools para analisar melhor o projeto.
 - O `conform.nvim` formata os arquivos ao salvar. Use `<leader>cf` para formatar manualmente e `<leader>uf` para ativar ou desativar a formatação.
 - O Treesitter fornece realce de sintaxe e recursos de seleção de código.
@@ -226,6 +256,8 @@ Na primeira depuração, o Mason pode precisar baixar o `codelldb`.
 - Pressione Espaço e aguarde para consultar os atalhos no which-key.
 - Use `:Lazy` para gerenciar plugins, `:Mason` para ferramentas, `:LazyExtras` para extras, `:checkhealth` para diagnósticos e `:LazyRoot` para consultar a raiz atual.
 - Para instalar, atualizar ou remover plugins, use `:Lazy sync`. Para atualizar os plugins, use `:Lazy update`.
+- O tema segue o dotctl (`~/.config/hypr/current-theme`); use `TFMA_NVIM_THEME=catppuccin-mocha` para forçar Mocha numa execução sem alterar o resto.
+- Validação manual na sessão Terminal Focus: `:Lazy`, `:Mason`, `:checkhealth`, abrir um `.java`, uma nota do vault e trocar o tema do dotctl para ver o Neovim acompanhar.
 
 ---
 
