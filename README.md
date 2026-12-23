@@ -4,6 +4,13 @@ Configuração pessoal do Neovim baseada no [LazyVim](https://github.com/LazyVim
 
 > Outras linguagens podem ser habilitadas com extras em `lazyvim.json` e plugins em `lua/plugins/`. O tema padrão segue o `current-theme` do dotctl; `TFMA_NVIM_THEME` força outro colorscheme.
 
+### Foco Java + SQLite
+
+Esta config inclui um setup de **IDE Java** (via extra `lang.java` + `nvim-jdtls`) e um cliente **SQL/SQLite** embutido (`vim-dadbod-ui`):
+
+- **Java**: LSP `jdtls` (Mason) com autocomplete, imports, assinatura, code actions/refactors, code lens (referências/implementações), inlay hints, diagnósticos e integração com Maven/Gradle (wrappers `mvnw`/`gradlew`, `pom.xml`, `build.gradle*`). Debug e testes via `java-debug-adapter` + `java-test`.
+- **SQLite/DB**: `:DBUI` (ou `<leader>D`) abre o gerenciador. Adicione uma conexão SQLite com `:DBUIAddConnection` e informe a URL `sqlite:/caminho/absoluto/para/arquivo.db`. Autocomplete SQL (tabelas/colunas) via `vim-dadbod-completion` integrado ao `blink.cmp` em buffers `sql`.
+
 ## Sumário
 
 1. [Requisitos](#1-requisitos)
@@ -84,6 +91,8 @@ O guia [WINDOWS.md](WINDOWS.md) explica como instalar o Neovim ou Neovide, clona
         ├── omarchy-theme.lua    # Integração com o tema do Omarchy
         ├── code_runner.lua      # Compilação e execução com F5/F6 e <leader>r
         ├── cmake.lua            # Atalhos e fluxo para projetos CMake
+        ├── java.lua             # IDE Java: jdtls/Maven/Gradle, DAP, testes e formatação
+        ├── sql.lua              # Cliente SQLite/DB (dadbod-ui) + autocomplete SQL
         └── example.lua          # Exemplo do LazyVim, desativado
 ```
 
@@ -112,7 +121,11 @@ O guia [WINDOWS.md](WINDOWS.md) explica como instalar o Neovim ou Neovide, clona
     
 - **`code_runner.lua`** — salva os buffers antes de compilar ou executar e abre o resultado em um terminal flutuante do Snacks, que permanece aberto. Oferece comandos para C, C++, Python, JavaScript, TypeScript, Java, Shell, Ruby e Rust. Para C e C++, usa `gcc -Wall -Wextra -g` ou `g++ -Wall -Wextra -g`.
     
-    O runner procura arquivos de projeto como `CMakeLists.txt`, `Makefile`, `package.json`, `Cargo.toml`, `go.mod`, `pom.xml` e `.crproject.json`. Se não encontrar um projeto compatível, compila ou executa o arquivo atual.
+    O runner procura arquivos de projeto como `CMakeLists.txt`, `Makefile`, `package.json`, `Cargo.toml`, `go.mod`, `pom.xml` e `.crproject.json`. Se não encontrar um projeto compatível, compila ou executa o arquivo atual. Para Java, detecta projetos Maven/Gradle (`mvnw`/`pom.xml`/`gradlew`/`build.gradle*`) e executa via wrapper.
+
+- **`java.lua`** — complementa o extra `lang.java`: registra no Mason `jdtls`, `java-debug-adapter`, `java-test` e `google-java-format`; amplia o `root_dir` (Maven/Gradle/multi-módulo); ajusta o `jdtls` para melhor completion/imports, code lenses, inlay hints, download de sources e integração DAP/testes. Isso dá autocomplete/contexto de projeto em Java.
+    
+- **`sql.lua`** — cliente de banco estilo IDE com `vim-dadbod-ui` (`:DBUI` / `<leader>D`) e autocomplete SQL via `vim-dadbod-completion` no `blink.cmp` (tabelas/colunas) para SQLite/MySQL/PLSQL.
     
 - **`cmake.lua`** — configura o `cmake-tools.nvim` para usar a pasta `build/`, gerar `compile_commands.json` para o clangd e depurar com codelldb. Os atalhos ficam agrupados em `<leader>m`.
     
@@ -220,9 +233,16 @@ O `<leader>` é a barra de espaço. Pressione Espaço e aguarde para ver os atal
 
 ### Projeto Java
 
-1. Abra um arquivo `.java`. Na primeira vez, rode `:Lazy sync` (instala `nvim-jdtls` e `obsidian.nvim`) e `:Mason` para instalar `jdtls`, `java-debug-adapter` e `java-test`.
-2. O `jdtls` conecta automaticamente pelo extra `lang.java`; o `code_runner` compila e executa o arquivo atual com `javac` + `java` (`F5`/`F6` ou `<leader>rr`).
-3. Projetos com `Makefile` usam `make` e, se existir, o alvo `make run` (ou `./programa`).
+1. Abra um arquivo `.java`. Na primeira vez, rode `:Lazy sync` (instala `nvim-jdtls`/plugins) e abra `:Mason` para confirmar `jdtls`, `java-debug-adapter`, `java-test` e `google-java-format` instalados (o Mason também instala automaticamente pelo `ensure_installed`).
+2. O `jdtls` conecta automaticamente (extra `lang.java` + `lua/plugins/java.lua`) quando detecta a raiz do projeto (`mvnw`/`gradlew`/`pom.xml`/`build.gradle*`/`.git`). Isso habilita autocomplete com contexto do projeto, go-to-definition, referências, rename, code actions, code lens e diagnósticos.
+3. Rodar: `F5`/`<leader>rr` usa Maven/Gradle quando houver projeto; para arquivo isolado, `F6`/`<leader>rf` compila com `javac` e roda com `java`.
+4. Testes/debug: use os atalhos de DAP (`<leader>d...`) e de teste do Java (extra `lang.java`, ex. `<leader>tt`/`<leader>tT` conforme o which-key).
+
+### SQLite / Banco de dados
+
+1. Abra `:DBUI` (ou `<leader>D`).
+2. Adicione uma conexão: `:DBUIAddConnection` → URL `sqlite:/caminho/absoluto/para/seu.db` (crie o arquivo antes com `sqlite3 seu.db ""` se quiser um DB novo).
+3. Navegue pelas tabelas, abra um buffer SQL e execute consultas pelo DBUI. Em buffers `sql`, o autocomplete sugere tabelas/colunas da conexão ativa.
 
 ### Notas do Obsidian
 
@@ -237,10 +257,11 @@ Não há plugin gráfico: a partir do terminal use `tdf arquivo.pdf` e `kitty +k
 
 - Abra `:Mason` para gerenciar LSPs e outras ferramentas.
 - Este setup inclui `clangd`, `neocmakelsp`, `lua-language-server`, `cmakelang`, `cmakelint`, `stylua`, `shfmt` e `codelldb`.
-- Para Java, o extra `lang.java` usa `jdtls`, `java-debug-adapter` e `java-test` do Mason, além do `nvim-jdtls`.
+- Para Java, o extra `lang.java` + `lua/plugins/java.lua` garante `jdtls`, `java-debug-adapter`, `java-test` e `google-java-format` no Mason. O `jdtls` dá autocomplete/contexto completo de projeto (Maven/Gradle).
+- Para SQL/SQLite, `vim-dadbod-ui` + `vim-dadbod-completion` fornecem UI de DB e completion de schema.
 - Em projetos C/C++, o clangd usa o `compile_commands.json` gerado pelo cmake-tools para analisar melhor o projeto.
 - O `conform.nvim` formata os arquivos ao salvar. Use `<leader>cf` para formatar manualmente e `<leader>uf` para ativar ou desativar a formatação.
-- O Treesitter fornece realce de sintaxe e recursos de seleção de código.
+- O Treesitter fornece realce de sintaxe e recursos de seleção de código (inclui `java`, `xml`, `groovy`, `sql`).
 
 ## 9. Depuração (DAP)
 
@@ -255,9 +276,10 @@ Na primeira depuração, o Mason pode precisar baixar o `codelldb`.
 
 - Pressione Espaço e aguarde para consultar os atalhos no which-key.
 - Use `:Lazy` para gerenciar plugins, `:Mason` para ferramentas, `:LazyExtras` para extras, `:checkhealth` para diagnósticos e `:LazyRoot` para consultar a raiz atual.
+- Use `:LspInfo` para confirmar que o `jdtls` anexou no buffer Java e `:JdtCompile` (full/incremental) se precisar recompilar o projeto.
 - Para instalar, atualizar ou remover plugins, use `:Lazy sync`. Para atualizar os plugins, use `:Lazy update`.
 - O tema segue o dotctl (`~/.config/hypr/current-theme`); use `TFMA_NVIM_THEME=catppuccin-mocha` para forçar Mocha numa execução sem alterar o resto.
-- Validação manual na sessão Terminal Focus: `:Lazy`, `:Mason`, `:checkhealth`, abrir um `.java`, uma nota do vault e trocar o tema do dotctl para ver o Neovim acompanhar.
+- Validação manual recomendada: `:Lazy sync` → `:Mason` (confirmar jdtls/java-debug-adapter/java-test/google-java-format) → abrir um projeto Java (com `pom.xml`/`gradlew`) e checar `:LspInfo`/completion → abrir `:DBUI`, adicionar conexão `sqlite:/tmp/test.db` e rodar uma query.
 
 ---
 
