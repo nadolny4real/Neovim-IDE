@@ -201,15 +201,41 @@ return {
       end
 
       -- Diagnósticos no estilo IDE (inline, claros).
-      vim.diagnostic.config(vim.tbl_deep_extend("force", vim.diagnostic.config() or {}, {
-        underline = true,
-        virtual_text = { spacing = 2, source = "if_many", prefix = "●" },
-        severity_sort = true,
-        update_in_insert = false,
-      }))
-
       return opts
     end,
+  },
+
+  -- Diagnósticos estilo IDE (erros/warnings inline, como VSCode/IntelliJ).
+  {
+    "neovim/nvim-lspconfig",
+    opts = function(_, opts)
+      opts.diagnostics = vim.tbl_deep_extend("force", opts.diagnostics or {}, {
+        underline = true,
+        update_in_insert = false,
+        virtual_text = { spacing = 2, source = "if_many", prefix = "●" },
+        severity_sort = true,
+        signs = {
+          text = {
+            [vim.diagnostic.severity.ERROR] = "E",
+            [vim.diagnostic.severity.WARN] = "W",
+            [vim.diagnostic.severity.HINT] = "H",
+            [vim.diagnostic.severity.INFO] = "I",
+          },
+        },
+      })
+      return opts
+    end,
+  },
+
+  -- Formatação Java (google-java-format) via conform (mesmo fluxo do C/C++).
+  {
+    "stevearc/conform.nvim",
+    optional = true,
+    opts = {
+      formatters_by_ft = {
+        java = { "google-java-format" },
+      },
+    },
   },
 
   -- Facilita abrir projetos Java: detecta raiz também pelo rooter global.
