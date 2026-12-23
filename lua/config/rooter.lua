@@ -16,7 +16,19 @@ vim.api.nvim_create_autocmd("BufEnter", {
     if name == "" then
       return
     end
-    local root = vim.fs.root(ev.buf, { ".git", "CMakeLists.txt", "Makefile", "package.json" })
+    local root = vim.fs.root(ev.buf, {
+      ".git",
+      "CMakeLists.txt",
+      "Makefile",
+      "package.json",
+      "pom.xml",
+      "build.gradle",
+      "build.gradle.kts",
+      "settings.gradle",
+      "settings.gradle.kts",
+      "mvnw",
+      "gradlew",
+    })
     if root and root ~= vim.fn.getcwd() then
       vim.cmd.cd(root)
     end

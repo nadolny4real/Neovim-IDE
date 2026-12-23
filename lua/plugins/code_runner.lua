@@ -65,6 +65,30 @@ local function run_smart()
       return
     end
   end
+
+  -- Projetos Java (Maven/Gradle): usa o wrapper quando existir.
+  local mvn_root = vim.fs.root(0, { "mvnw", "pom.xml" })
+  if mvn_root then
+    local root = vim.fn.shellescape(mvn_root)
+    local mvn = vim.fn.filereadable(mvn_root .. "/mvnw") == 1 and "./mvnw" or "mvn"
+    local cmd = "cd " .. root .. " && " .. mvn .. " -q -DskipTests compile exec:java"
+    local ok, snacks = pcall(require, "snacks.terminal")
+    if ok then
+      snacks.open(cmd, { auto_close = false })
+      return
+    end
+  end
+  local gradle_root = vim.fs.root(0, { "gradlew", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts" })
+  if gradle_root then
+    local root = vim.fn.shellescape(gradle_root)
+    local gradle = vim.fn.filereadable(gradle_root .. "/gradlew") == 1 and "./gradlew" or "gradle"
+    local cmd = "cd " .. root .. " && " .. gradle .. " run"
+    local ok, snacks = pcall(require, "snacks.terminal")
+    if ok then
+      snacks.open(cmd, { auto_close = false })
+      return
+    end
+  end
   -- Qualquer outro caso: detecta projeto (package.json, ...)
   -- ou simplesmente compila/executa o arquivo atual.
   require("code_runner").run_code()
@@ -103,12 +127,20 @@ return {
       -- Também salva quando os comandos :RunFile/:RunCode forem usados direto.
       before_run_filetype = save_all,
       filetype = {
+        sql = "echo 'Abra o DBUI (<leader>D) para executar SQL no banco conectado.'",
         c = "cd $dir && gcc $fileName -o $fileNameWithoutExt -Wall -Wextra -g -lm && ./$fileNameWithoutExt",
         cpp = "cd $dir && g++ $fileName -o $fileNameWithoutExt -Wall -Wextra -g -lm && ./$fileNameWithoutExt",
         python = "python3 -u",
         javascript = "node",
         typescript = "deno run",
-        java = "cd $dir && javac $fileName && java $fileNameWithoutExt",
+        java = function()
+          local root = vim.fs.root(0, { "mvnw", "pom.xml", "gradlew", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts" })
+          if root then
+            -- Projeto gerenciado: delega para o runner de projeto (Maven/Gradle).
+            return "cd " .. vim.fn.shellescape(root) .. " && echo 'Projeto Java detectado: use <F5> (run projeto) ou :RunProject'"
+          end
+          return "cd $dir && javac $fileName && java $fileNameWithoutExt"
+        end,
         sh = "bash",
         ruby = "ruby",
         rust = "cd $dir && rustc $fileName -o $fileNameWithoutExt && ./$fileNameWithoutExt",
