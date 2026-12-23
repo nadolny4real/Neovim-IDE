@@ -66,16 +66,40 @@ return {
   },
 
   -- Ajustes do jdtls: raiz do projeto, imports, completion e code lenses.
+  -- Objetivo: experiência "IDE" (VSCode/IntelliJ) — autocomplete com contexto
+  -- do projeto, diagnósticos, navegação, refactors, testes e debug.
   {
     "mfussenegger/nvim-jdtls",
     opts = function(_, opts)
       opts.root_dir = java_root
 
+      -- Habilita recursos estendidos do cliente jdtls (resolve de completion,
+      -- classFileContents, etc.) que deixam o autocomplete/navegação mais ricos.
+      opts.jdtls = vim.tbl_deep_extend("force", opts.jdtls or {}, {
+        init_options = {
+          extendedClientCapabilities = (function()
+            local ok, ext = pcall(require, "jdtls")
+            if not ok then
+              return {}
+            end
+            local caps = ext.extendedClientCapabilities or {}
+            caps.resolveAdditionalTextEditsSupport = true
+            caps.progressReportProvider = true
+            return caps
+          end)(),
+        },
+      })
+
       opts.settings = vim.tbl_deep_extend("force", opts.settings or {}, {
         java = {
-          signatureHelp = { enabled = true },
-          contentProvider = { preferred = "fernflower" },
+          autobuild = { enabled = true },
+          maxConcurrentBuilds = 1,
+          signatureHelp = { enabled = true, description = { enabled = true } },
+          contentProvider = { preferred = "fernflower" }, -- decompila .class (go-to-definition em libs)
+          saveActions = { organizeImports = false },
           completion = {
+            enabled = true,
+            guessMethodArguments = "auto",
             favoriteStaticMembers = {
               "org.junit.Assert.*",
               "org.junit.Assume.*",
@@ -86,6 +110,8 @@ return {
               "org.mockito.Mockito.*",
               "org.mockito.ArgumentMatchers.*",
               "org.mockito.Answers.*",
+              "org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*",
+              "org.springframework.test.web.servlet.result.MockMvcResultMatchers.*",
             },
             filteredTypes = {
               "com.sun.*",
@@ -106,17 +132,43 @@ return {
             toString = {
               template = "${object.className}{${member.name()}=${member.value}, ${otherMembers}}",
             },
+            hashCodeEquals = { useJava7Objects = true },
             useBlocks = true,
           },
           configuration = {
             updateBuildConfiguration = "interactive",
+            -- Detecta runtimes instalados (JAVA_HOME / Arch common paths).
+            runtimes = (function()
+              local runtimes = {}
+              local seen = {}
+              local function add(name, home)
+                if home and home ~= "" and vim.uv.fs_stat(home) and not seen[home] then
+                  seen[home] = true
+                  table.insert(runtimes, { name = name, path = home })
+                end
+              end
+              local jh = vim.env.JAVA_HOME
+              if jh then
+                add("JavaSE-21", jh)
+                add("JavaSE-17", jh)
+              end
+              add("JavaSE-21", "/usr/lib/jvm/java-21-openjdk")
+              add("JavaSE-17", "/usr/lib/jvm/java-17-openjdk")
+              add("JavaSE-11", "/usr/lib/jvm/java-11-openjdk")
+              return #runtimes > 0 and runtimes or nil
+            end)(),
           },
           eclipse = { downloadSources = true },
-          maven = { downloadSources = true },
-          referencesCodeLens = { enabled = true },
+          maven = { downloadSources = true, updateSnapshots = true },
+          gradle = { enabled = true },
           implementationsCodeLens = { enabled = true },
+          referencesCodeLens = { enabled = true },
+          references = { includeDecompiledSources = true },
           inlayHints = {
             parameterNames = { enabled = "all" },
+          },
+          format = {
+            enabled = true,
           },
         },
       })
@@ -129,11 +181,32 @@ return {
         end
         local ok, jdtls = pcall(require, "jdtls")
         if ok then
-          jdtls.setup_dap({ hotcodereplace = "auto" })
+          pcall(jdtls.setup_dap, { hotcodereplace = "auto" })
           local jdtls_setup = require("jdtls.setup")
           pcall(jdtls_setup.add_commands)
         end
+        -- Mapeamentos úteis de IDE (além dos do extra).
+        local map = function(mode, lhs, rhs, desc)
+          vim.keymap.set(mode, lhs, rhs, { buffer = args.buf, desc = desc })
+        end
+        local okj, jdtls2 = pcall(require, "jdtls")
+        if okj then
+          map("n", "<leader>co", jdtls2.organize_imports, "Organize Imports")
+          map("n", "<leader>cv", jdtls2.extract_variable, "Extract Variable")
+          map("n", "<leader>cc", jdtls2.extract_constant, "Extract Constant")
+          map("v", "<leader>cv", function() jdtls2.extract_variable(true) end, "Extract Variable")
+          map("v", "<leader>cc", function() jdtls2.extract_constant(true) end, "Extract Constant")
+          map("v", "<leader>cm", function() jdtls2.extract_method(true) end, "Extract Method")
+        end
       end
+
+      -- Diagnósticos no estilo IDE (inline, claros).
+      vim.diagnostic.config(vim.tbl_deep_extend("force", vim.diagnostic.config() or {}, {
+        underline = true,
+        virtual_text = { spacing = 2, source = "if_many", prefix = "●" },
+        severity_sort = true,
+        update_in_insert = false,
+      }))
 
       return opts
     end,
